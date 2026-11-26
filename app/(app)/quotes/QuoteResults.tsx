@@ -395,7 +395,8 @@ export default function QuoteResults({ result, meta }: { result: QuoteResult; me
             El monto del plan informado se encuentra sujeto a incrementos.{" "}
             <strong>Versión: Cotizador {meta?.vigencia}</strong>
           </li>
-          <li>Superintendencia de Servicios de Salud — 0800-222-(72583)</li>
+          <li>SUPERINTENDENCIA DE SERVICIOS DE SALUD – 0800-222-SALUD (72583) – WWW.SSSALUD.GOB.AR – R.N.E.M.P.: NRO. 1199/15</li>
+          <li>MEDIFÉ Asociación Civil – CUIT 30-68273765-0 – Lima 87, piso 5, Ciudad Autónoma de Buenos Aires</li>
         </ul>
       </div>
 
