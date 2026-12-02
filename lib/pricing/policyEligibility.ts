@@ -70,7 +70,38 @@ const RANGO_ENDS: Record<string, number> = {
 // lee de la "Descripción" del Excel (ej. "Dto Mes 36/40_Bronce"), que el
 // importador copia tal cual al slug (dto-mes-36-40-... / dto-indie-18-25-...)
 // — se sigue matcheando por slug acá para no duplicar el parseo de rango.
+// RF-127: exclusiones por composición del grupo familiar que el Excel escribe en "Comentarios" ("Excluido hijos y
+// excluido AMBA 26-35", Opción 4 y Opción 8 de la lista de diciembre). Se leen del texto crudo (fuenteComentario)
+// para que valgan también en las listas ya cargadas, sin tocar la base.
+function sinAcentos(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+export function exclusionesComposicion(policy: Pick<DiscountPolicy, "fuenteComentario">): { hijos: boolean; amba2635: boolean } {
+  const t = sinAcentos(policy.fuenteComentario ?? "");
+  return {
+    hijos: /\bexcluid[oa]s?\s+(?:a\s+)?(?:los\s+)?hij[oa]s?\b/.test(t),
+    amba2635: /\bexcluid[oa]s?\s+(?:a\s+)?amba\s*26\s*[-–a]\s*35\b/.test(t),
+  };
+}
+
+// false = la política no se puede usar con este grupo: tiene algún hijo ("excluido hijos") o, en AMBA, un Titular /
+// Esposo/a de 26-35 años ("excluido AMBA 26-35"; mismo rango efectivo con el que se cotiza la pareja, RF-91).
+export function cumpleExclusionesComposicion(policy: Pick<DiscountPolicy, "fuenteComentario">, miembros: Miembro[], isAMBA: boolean): boolean {
+  const ex = exclusionesComposicion(policy);
+  if (ex.hijos && miembros.some((m) => m.tipo === "Hijo/a")) return false;
+  if (
+    ex.amba2635 &&
+    isAMBA &&
+    miembros.some((m) => (m.tipo === "Titular" || m.tipo === "Esposo/a") && rangoEfectivoPareja(m, miembros) === "26-35")
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export function isPolicyMemberEligible(policy: DiscountPolicy, miembros: Miembro[], isAMBA: boolean): boolean {
+  if (!cumpleExclusionesComposicion(policy, miembros, isAMBA)) return false;
   const ageMatch = policy.slug.match(/dto-(?:mes|indie)-(\d+)-(\d+)/);
   if (ageMatch) {
     const minAge = parseInt(ageMatch[1], 10);

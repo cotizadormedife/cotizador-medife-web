@@ -860,3 +860,27 @@ describe("computeQuote", () => {
     expect(result.planes[4].total).toBeCloseTo(100, 2);
   });
 });
+
+describe("RF-127: Opción 4 / 8 \"excluido hijos y excluido AMBA 26-35\"", () => {
+  const op4 = policy({ id: "o4", slug: "opcion-4-Obl", valorPct: -0.2, excluyeGrupo: ["estrategico"], fuenteComentario: "Excluido hijos y excluido AMBA 26-35. No acumulable con otros descuentos estartegicos." });
+  const calcular = (region: string, miembros: QuoteInput["miembros"], rangos: string[]) => {
+    const filas = rangos.flatMap((r) => priceRows(r, PLANES.map(() => 100)));
+    const input: QuoteInput = { region, categoria: "Obl", procedencia: "Otros", filial: "CABA", miembros, selectedPolicyIds: ["o4"] };
+    return computeQuote(input, baseData([op4], filas));
+  };
+
+  it("titular de 36-40 sin hijos: se aplica el 20%", () => {
+    const r = calcular("AMBA", [{ tipo: "Titular", rango: "36-40" }], ["36-40"]);
+    expect(r.planes[4].descuentoComercialPct).toBeCloseTo(-0.2, 5);
+  });
+  it("si el grupo tiene un hijo no se aplica (aunque llegue elegida)", () => {
+    const filas = [...priceRows("36-40", PLANES.map(() => 100)), ...priceRows("HIJO-2-20", PLANES.map(() => 50))];
+    const input: QuoteInput = { region: "AMBA", categoria: "Obl", procedencia: "Otros", filial: "CABA", miembros: [{ tipo: "Titular", rango: "36-40" }, { tipo: "Hijo/a", rango: "Hijo 2" }], selectedPolicyIds: ["o4"] };
+    const r = computeQuote(input, baseData([op4], filas));
+    expect(r.planes[4].descuentoComercialPct).toBe(0);
+  });
+  it("titular de 26-35 en AMBA no la recibe; en otra región sí", () => {
+    expect(calcular("AMBA", [{ tipo: "Titular", rango: "26-35" }], ["26-35"]).planes[4].descuentoComercialPct).toBe(0);
+    expect(calcular("Norte", [{ tipo: "Titular", rango: "26-35" }], ["26-35"]).planes[4].descuentoComercialPct).toBeCloseTo(-0.2, 5);
+  });
+});

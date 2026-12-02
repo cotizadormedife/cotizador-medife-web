@@ -244,13 +244,21 @@ function parseComentarios(
 
   let matchedAlgo = false;
 
-  if (/no acumulable con otros descuentos/i.test(text)) {
+  // RF-127: "No acumulable con otros descuentos ESTRATÉGICOS" (Opción 4 y 8 de la lista de diciembre, escrito a veces
+  // con errores: "estartegicos") excluye solo al grupo Estratégico — antes el "no acumulable con otros descuentos"
+  // del principio lo tomaba como "no acumulable con NINGÚN otro" y la Opción 4 destildaba también a los tácticos.
+  // Con "ni/y tácticos" al final sí excluye a todos los demás (Dto Mes 36/65).
+  const noAcumEstrat = text.match(/\bno acumulable con (?:otros )?descuentos? est[^\s]*gicos?(\s*(?:,|y|ni)\s*t[aá]cticos?)?/i);
+  if (noAcumEstrat) {
+    if (noAcumEstrat[1]) result.excluyeOtros = true;
+    else result.excluyeGrupo.push("estrategico");
+    matchedAlgo = true;
+  } else if (/no acumulable con otros descuentos/i.test(text)) {
     result.excluyeOtros = true;
     matchedAlgo = true;
   }
-  if (/no acumulable con descuentos? estrat[eé]gicos?/i.test(text)) {
-    result.excluyeGrupo.push("estrategico");
-    matchedAlgo = true;
+  if (noAcumEstrat) {
+    // ya resuelto arriba
   } else if (/acumulable con descuentos? estrat[eé]gicos?/i.test(text)) {
     // Confirma el comportamiento por default (se suma con lo Estratégico elegido) — sin flag adicional.
     // RF-102: acepta también el plural ("descuentos estrategicos y tacticos", caso UCC).

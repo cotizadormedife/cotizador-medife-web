@@ -335,6 +335,25 @@ describe("parseDiscountPolicies", () => {
     expect(policies[0].planRules.find((r) => r.planCode === "PLATA")?.aplica).toBe(false);
   });
 
+  it("RF-127: \"No acumulable con otros descuentos estratégicos\" (aun mal escrito) excluye solo al grupo Estratégico, no a todos", async () => {
+    const op4: Row = { ...opcion4, comentarios: "Aplica solo hasta 60 años. Excluido hijos y excluido AMBA 26-35. No acumulable con otros descuentos estartegicos." };
+    const op8: Row = { ...opcion4, descripcion: "Opción 8 - Exclusivo adhesión a TC", comentarios: "No acumulable con otros descuentos estrategicos, excluido hijos y excluido AMBA 26-35" };
+    const op6: Row = { ...opcion4, descripcion: "Opción 6", comentarios: "No acumulable con otros descuentos" };
+    const mes3665: Row = { ...dtoIndie, descripcion: "Dto Mes 36/65", comentarios: "No acumulable con otros descuentos estrategicos ni tacticos" };
+    const buf = await buildWorkbook([op4, op8, op6, mes3665]);
+    const { policies, report } = await parseDiscountPolicies(buf, [], TEST_PLANES);
+    const por = (n: string) => policies.find((p) => p.nombre === n)!;
+    // Opción 4 y 8: solo excluyen a otros estratégicos — conviven con los tácticos
+    expect(por("Opción 4").excluyeOtros).toBe(false);
+    expect(por("Opción 4").excluyeGrupo).toEqual(["estrategico"]);
+    expect(por("Opción 8 - Exclusivo adhesión a TC").excluyeOtros).toBe(false);
+    expect(por("Opción 8 - Exclusivo adhesión a TC").excluyeGrupo).toEqual(["estrategico"]);
+    // sin cambios: "con otros descuentos" a secas y "estratégicos ni tácticos" siguen excluyendo a todo
+    expect(por("Opción 6").excluyeOtros).toBe(true);
+    expect(por("Dto Mes 36/65").excluyeOtros).toBe(true);
+    expect(report.warnings.filter((w) => w.includes("no se pudo interpretar"))).toEqual([]);
+  });
+
   it("Tipo desconocido y Comentarios no reconocidos generan warnings, sin bloquear la carga", async () => {
     const buf = await buildWorkbook([tipoDesconocido, comentarioRaro]);
     const { policies, report } = await parseDiscountPolicies(buf, [], TEST_PLANES);

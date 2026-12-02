@@ -101,3 +101,21 @@ describe("aplicarToggle — descuentos tácticos que compiten (RF-124)", () => {
     expect(aplicarToggle(todas, ["t-oro", "o1"], "t-debil", true)).toEqual(["t-oro", "o1", "t-debil"]);
   });
 });
+
+describe("aplicarToggle — lista de diciembre: Opción 4 \"no acumulable con otros descuentos estratégicos\" (RF-127)", () => {
+  // Antes el importador la cargaba como "no acumulable con NINGÚN otro" y tildar un táctico destildaba la Opción 4.
+  const o4 = policy({ id: "o4", slug: "opcion-4-Obl", excluyeGrupo: ["estrategico"] });
+  const o5 = policy({ id: "o5", slug: "opcion-5-Obl" });
+  const mes3660 = policy({ id: "t1", slug: "dto-mes-36-60-amba-Obl", grupo: "tactico" });
+  const todas = [o4, o5, mes3660];
+
+  it("con la Opción 4 tildada se puede tildar un táctico y quedan los dos", () => {
+    expect(aplicarToggle(todas, ["o4"], "t1", true)).toEqual(["o4", "t1"]);
+  });
+  it("al revés: con el táctico tildado se puede tildar la Opción 4", () => {
+    expect(aplicarToggle(todas, ["t1"], "o4", true)).toEqual(["t1", "o4"]);
+  });
+  it("tildar la Opción 5 (estratégica) sigue sacando a la Opción 4", () => {
+    expect(aplicarToggle(todas, ["o4"], "o5", true)).toEqual(["o5"]);
+  });
+});

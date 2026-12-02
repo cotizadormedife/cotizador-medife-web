@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCompatible, isPolicyMemberEligible, resolverTacticosSolapados, tacticosMasConvenientes, tacticosSolapan } from "./policyEligibility";
+import { cumpleExclusionesComposicion, isCompatible, isPolicyMemberEligible, resolverTacticosSolapados, tacticosMasConvenientes, tacticosSolapan } from "./policyEligibility";
 import type { DiscountPolicy, Miembro } from "./types";
 import { PLANES } from "./types";
 
@@ -142,5 +142,35 @@ describe("tacticosMasConvenientes (RF-125)", () => {
     const medio = t("medio", -0.2, ["ORO", "PLATINUM"]);
     const chico = t("chico", -0.15, ["PLATA"]);
     expect([...tacticosMasConvenientes([chico, medio, mayor])]).toEqual(["mayor"]);
+  });
+});
+
+describe("RF-127: excluido hijos / excluido AMBA 26-35", () => {
+  const op4 = policy({ id: "o4", slug: "opcion-4-Obl", fuenteComentario: "Aplica solo hasta 60 años. Excluido hijos y excluido AMBA 26-35. No acumulable con otros descuentos estartegicos." });
+  const op8 = policy({ id: "o8", slug: "opcion-8-x-Vol", fuenteComentario: "No acumulable con otros descuentos estrategicos, excluido hijos y excluido AMBA 26-35" });
+  const sinTexto = policy({ id: "o1", slug: "opcion-1-Obl", fuenteComentario: "Acumulable con opciones 1,2 y 3" });
+  const titular = (rango: string): Miembro => ({ tipo: "Titular", rango });
+  const hijo: Miembro = { tipo: "Hijo/a", rango: "Hijo 1" };
+
+  it("con un hijo en el grupo, no se puede usar (en cualquier región)", () => {
+    for (const p of [op4, op8]) {
+      expect(cumpleExclusionesComposicion(p, [titular("36-40"), hijo], false)).toBe(false);
+      expect(isPolicyMemberEligible(p, [titular("36-40"), hijo], true)).toBe(false);
+    }
+  });
+  it("sin hijos y sin nadie de 26-35 en AMBA, sí se puede usar", () => {
+    expect(isPolicyMemberEligible(op4, [titular("36-40")], true)).toBe(true);
+    expect(isPolicyMemberEligible(op4, [titular("36-40"), { tipo: "Esposo/a", rango: "36-40" }], true)).toBe(true);
+  });
+  it("Titular de 26-35 en AMBA: excluido; fuera de AMBA no", () => {
+    expect(isPolicyMemberEligible(op4, [titular("26-35")], true)).toBe(false);
+    expect(isPolicyMemberEligible(op4, [titular("26-35")], false)).toBe(true);
+  });
+  it("Esposo/a de 26-35 en AMBA también excluye; pero si la pareja se cotiza en un rango más alto (RF-91) no", () => {
+    expect(isPolicyMemberEligible(op4, [titular("26-35"), { tipo: "Esposo/a", rango: "26-35" }], true)).toBe(false);
+    expect(isPolicyMemberEligible(op4, [titular("26-35"), { tipo: "Esposo/a", rango: "36-40" }], true)).toBe(true);
+  });
+  it("una opción sin esa leyenda no se ve afectada", () => {
+    expect(isPolicyMemberEligible(sinTexto, [titular("26-35"), hijo], true)).toBe(true);
   });
 });

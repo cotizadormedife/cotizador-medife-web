@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { runQuoteAction, type RunQuoteState } from "./actions";
 import { RANGOS_BY_TIPO, RANGOS_HIJO_INTERIOR } from "@/lib/pricing/memberKey";
 import {
   findSegmentoJovenPolicies,
   isAutoPolicy,
+  cumpleExclusionesComposicion,
   isPolicyMemberEligible,
   isPolicyRelevant,
   isRequisitoCumplido,
@@ -206,6 +207,18 @@ export default function QuoteForm({
     () => findSegmentoJovenPolicies(policies, { region, categoria, procedencia, filial, miembros }).h29,
     [policies, region, categoria, procedencia, filial, miembros]
   );
+
+  // RF-127: si después de elegir una opción se cambia el grupo (ej. se agrega un hijo) y esa opción pasa a estar excluida
+  // ("Excluido hijos / excluido AMBA 26-35"), desaparece de la lista: se la destilda también para que no quede aplicada.
+  useEffect(() => {
+    setSelectedPolicyIds((prev) => {
+      const siguen = prev.filter((id) => {
+        const p = policies.find((x) => x.id === id);
+        return !p || cumpleExclusionesComposicion(p, miembros, region === "AMBA");
+      });
+      return siguen.length === prev.length ? prev : siguen;
+    });
+  }, [policies, miembros, region]);
 
   const gaf = selectable.filter((p) => getSection(p) === "gaf");
   const estrategico = selectable.filter((p) => getSection(p) === "estrategico");

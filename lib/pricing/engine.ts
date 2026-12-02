@@ -6,6 +6,7 @@ import {
   findAjusteHijosPolicy,
   findDescuentoFilialPolicy,
   findSegmentoJovenPolicies,
+  cumpleExclusionesComposicion,
   isExclusionOk,
   isPolicyRelevant,
   isRequisitoCumplido,
@@ -146,6 +147,9 @@ export function computeQuote(input: QuoteInput, data: PricingData): QuoteResult 
     (p) =>
       input.selectedPolicyIds.includes(p.id) &&
       isPolicyRelevant(p, ctx) &&
+      // RF-127: "Excluido hijos / excluido AMBA 26-35" (Opción 4 y 8): si llega elegida con un grupo que la excluye
+      // (ej. se la tildó y después se agregó un hijo) no se aplica — no depende de que el formulario la haya destildado.
+      cumpleExclusionesComposicion(p, input.miembros, isAMBA) &&
       isRequisitoCumplido(p, selectedSlugs)
   );
   const exclusionOk = resolverOpcionesCompatibles(
