@@ -293,19 +293,8 @@ export default function QuoteForm({
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
             <h2 style={{ fontSize: 18, margin: 0 }}>DATOS DE COTIZACIÓN</h2>
-            <button
-              type="button"
-              onClick={resetForm}
-              style={{
-                background: "transparent",
-                color: "var(--text-neutral)",
-                border: "1px solid var(--border-default)",
-                borderRadius: "var(--radius-button)",
-                padding: "8px 16px",
-                fontWeight: 600,
-                fontSize: 13,
-              }}
-            >
+            {/* RF-128: fondo naranja Medife (clase btn-primary) para que se destaque; mismo tamaño compacto de antes */}
+            <button type="button" className="btn-primary" onClick={resetForm} style={{ padding: "8px 16px", fontSize: 13, minHeight: 0 }}>
               Nueva cotización
             </button>
           </div>
