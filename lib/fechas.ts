@@ -109,3 +109,14 @@ export function diasDeLosMeses(claves: ClaveMes[]): { desde: string; hasta: stri
   const orden = [...claves].sort();
   return { desde: diasDelMes(orden[0]).desde, hasta: diasDelMes(orden[orden.length - 1]).hasta };
 }
+
+// RF-129: fechas por defecto del filtro de «Todas las cotizaciones»: Hasta = hoy y Desde = el mismo día
+// un mes atrás (hoy en Argentina). Si el mes anterior no tiene ese día (31/03 → febrero), el último día de ese mes.
+export function fechasPorDefecto(ahora: Date = new Date()): { desde: string; hasta: string } {
+  const hasta = diaAR(ahora);
+  const [a, m, d] = hasta.split("-").map(Number);
+  const anioAnt = m === 1 ? a - 1 : a;
+  const mesAnt = m === 1 ? 12 : m - 1;
+  const ultimo = new Date(Date.UTC(anioAnt, mesAnt, 0)).getUTCDate();
+  return { desde: `${anioAnt}-${pad2(mesAnt)}-${pad2(Math.min(d, ultimo))}`, hasta };
+}

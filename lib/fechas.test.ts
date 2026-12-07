@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diasDeLosMeses, diasDelMes, fmtFechaAR, fmtFechaHoraAR, inicioDiaAR, inicioDiaSiguienteAR } from "./fechas";
+import { diasDeLosMeses, diasDelMes, fechasPorDefecto, fmtFechaAR, fmtFechaHoraAR, inicioDiaAR, inicioDiaSiguienteAR } from "./fechas";
 
 describe("fmtFechaHoraAR / fmtFechaAR", () => {
   it("muestra la hora de Argentina (UTC-3), no la del servidor", () => {
@@ -51,5 +51,24 @@ describe("diasDelMes / diasDeLosMeses (filtro de fechas de Todas las cotizacione
   it("de varios meses: desde el primer día del primero hasta el último día del último", () => {
     expect(diasDeLosMeses(["2026-10", "2026-08", "2026-09"])).toEqual({ desde: "2026-08-01", hasta: "2026-10-31" });
     expect(diasDeLosMeses([])).toBeNull();
+  });
+});
+
+describe("fechasPorDefecto (RF-129)", () => {
+  it("Hasta = hoy y Desde = un mes atrás (hora de Argentina)", () => {
+    expect(fechasPorDefecto(new Date("2026-12-07T15:00:00Z"))).toEqual({ desde: "2026-11-07", hasta: "2026-12-07" });
+  });
+
+  it("usa el día de Argentina: a las 22:00 del 07/12 (01:00 UTC del 08) sigue siendo 07/12", () => {
+    expect(fechasPorDefecto(new Date("2026-12-08T01:00:00Z"))).toEqual({ desde: "2026-11-07", hasta: "2026-12-07" });
+  });
+
+  it("cruza el año: enero → diciembre del año anterior", () => {
+    expect(fechasPorDefecto(new Date("2027-01-15T12:00:00Z"))).toEqual({ desde: "2026-12-15", hasta: "2027-01-15" });
+  });
+
+  it("si el mes anterior no tiene ese día, usa su último día (31/03 → 28/02)", () => {
+    expect(fechasPorDefecto(new Date("2027-03-31T12:00:00Z"))).toEqual({ desde: "2027-02-28", hasta: "2027-03-31" });
+    expect(fechasPorDefecto(new Date("2026-05-31T12:00:00Z"))).toEqual({ desde: "2026-04-30", hasta: "2026-05-31" });
   });
 });

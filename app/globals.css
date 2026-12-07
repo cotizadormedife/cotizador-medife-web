@@ -106,6 +106,46 @@ button.btn-ghost:hover {
   color: var(--brand-orange);
 }
 
+/* RF-129: «Exportar a Excel» (verde Excel, con el logo) y «Limpiar filtros» junto a «Filtrar». */
+button.btn-excel,
+button.btn-limpiar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--radius-button);
+  padding: 13px 18px;
+  font-weight: 700;
+  font-size: 15px;
+  min-height: 48px;
+}
+button.btn-excel {
+  border: none;
+  background: #217346;
+  color: #ffffff;
+}
+button.btn-excel:hover {
+  background: #1a5c38;
+  color: #ffffff;
+}
+button.btn-excel:disabled {
+  background: var(--bg-disabled);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+button.btn-limpiar {
+  background: transparent;
+  border: 1px solid var(--border-default);
+  color: var(--text-neutral);
+}
+button.btn-limpiar:hover {
+  border-color: var(--brand-orange);
+  color: var(--brand-orange);
+}
+button.btn-limpiar:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
 a {
   color: var(--brand-orange);
 }

@@ -1,7 +1,8 @@
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireRole } from "@/lib/auth/session";
 import { listEmpresas } from "@/lib/empresas";
-import { fmtFechaHoraAR, inicioDiaAR, inicioDiaSiguienteAR } from "@/lib/fechas";
+import { fechasPorDefecto, fmtFechaHoraAR } from "@/lib/fechas";
+import { aplicarFiltro, resolverFiltros } from "@/lib/cotizaciones/filtros";
 import { summarizeMiembros } from "@/lib/pricing/summary";
 import { formatVigencia } from "@/lib/pricing/vigencia";
 import QuoteDetailActions from "../../quotes/QuoteDetailModal";
@@ -29,7 +30,13 @@ export default async function AdminQuotesPage({
   // (empresa), también si es de Medife; el Super Admin ve todo.
   const scoped = actor.role === "admin";
 
-  const { desde, hasta, usuario, empresa, numero, orden } = await searchParams;
+  const sp = await searchParams;
+  const { usuario, empresa, numero, orden } = sp;
+  // RF-129: si no se eligió ningún rango (entrada directa a la pantalla), Desde = hace un mes y Hasta = hoy.
+  // Si el campo viene vacío a propósito (se borró la fecha y se filtró), no se aplica ese límite.
+  const porDefecto = fechasPorDefecto();
+  const desde = sp.desde === undefined ? porDefecto.desde : sp.desde;
+  const hasta = sp.hasta === undefined ? porDefecto.hasta : sp.hasta;
   const supabase = createServiceClient();
 
   let usuariosQuery = supabase.from("profiles").select("id, nombre, apellido, email, empresa_id").order("nombre");
@@ -44,23 +51,14 @@ export default async function AdminQuotesPage({
       "id, quote_number, created_at, asociado_nombre, vendedor_nombre, region_code, filial_code, categoria, vigencia, created_by, input, output, profiles!quotes_created_by_fkey(nombre, apellido, email, empresa_id, empresas(nombre)), price_list_versions(vigencia_anio, vigencia_mes, version_num)"
     );
 
-  // RF-104: los filtros son días de Argentina — "hasta" incluye el día completo.
-  const desdeAR = inicioDiaAR(desde);
-  const hastaAR = inicioDiaSiguienteAR(hasta);
-  if (desdeAR) query = query.gte("created_at", desdeAR);
-  if (hastaAR) query = query.lt("created_at", hastaAR);
-  if (usuario) query = query.eq("created_by", usuario);
-  if (numero) query = query.eq("quote_number", Number(numero));
-
-  // RF-31 / RF-119: un Admin solo ve cotizaciones de su propia empresa.
-  if (scoped) {
-    const ids = (usuarios ?? []).map((u) => u.id);
-    query = query.in("created_by", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
-  } else if (empresa) {
-    const idsDeEmpresa = (await supabase.from("profiles").select("id").eq("empresa_id", empresa)).data ?? [];
-    const ids = idsDeEmpresa.map((u) => u.id);
-    query = query.in("created_by", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
-  }
+  // RF-104 / RF-31 / RF-119: los filtros son días de Argentina ("hasta" incluye el día completo) y un
+  // Admin solo ve cotizaciones de su propia empresa. RF-129: mismo código que la exportación a Excel.
+  const filtro = await resolverFiltros(
+    supabase,
+    { desde, hasta, usuario, empresa, numero },
+    { scoped, idsScoped: (usuarios ?? []).map((u) => u.id) }
+  );
+  query = aplicarFiltro(query, filtro);
 
   query =
     orden === "usuario"
@@ -105,6 +103,8 @@ export default async function AdminQuotesPage({
           usuarios={usuarios ?? []}
           empresas={empresas}
           scoped={scoped}
+          desdePorDefecto={porDefecto.desde}
+          hastaPorDefecto={porDefecto.hasta}
         />
       </div>
 
