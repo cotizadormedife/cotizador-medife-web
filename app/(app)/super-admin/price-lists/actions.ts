@@ -86,17 +86,6 @@ export async function uploadPriceListAction(formData: FormData): Promise<UploadS
   // modelo de descuentos/recargos — se interpreta acá y se carga junto con
   // los precios, versionado a la misma price_list_version.
   const { data: filiales } = await supabase.from("filiales").select("code, region_code, nombre, sort_order");
-  const filialCodes = (filiales ?? []).map((f) => f.code);
-  let parsedPolicies;
-  try {
-    parsedPolicies = await parseDiscountPolicies(buffer, filialCodes, planes);
-  } catch (e: any) {
-    return { ok: false, error: "No se pudo leer las políticas comerciales del archivo: " + (e.message ?? String(e)) };
-  }
-  if (!parsedPolicies.report.ok) {
-    return { ok: false, error: parsedPolicies.report.errors.join(" ") || "No se pudo interpretar la hoja de políticas comerciales." };
-  }
-
   // RF-M9: la hoja "Info" trae también qué regiones/filiales aplican a esta
   // carga — se valida contra el catálogo real (ya correcto y estable) y
   // hereda de ahí la región puntual de cada filial.
@@ -111,6 +100,19 @@ export async function uploadPriceListAction(formData: FormData): Promise<UploadS
   }
   if (parsedGeo.report.errors.length > 0) {
     return { ok: false, error: parsedGeo.report.errors.join(" ") };
+  }
+
+  // Las políticas se leen después de las filiales para que reconozcan también las que se estrenan en este mismo
+  // archivo (si no, quedaban escritas como en el Excel, ej. "CATAMARCA", y no coincidían con la filial).
+  const filialCodes = Array.from(new Set([...(filiales ?? []).map((f) => f.code), ...parsedGeo.filiales.map((f) => f.code)]));
+  let parsedPolicies;
+  try {
+    parsedPolicies = await parseDiscountPolicies(buffer, filialCodes, planes);
+  } catch (e: any) {
+    return { ok: false, error: "No se pudo leer las políticas comerciales del archivo: " + (e.message ?? String(e)) };
+  }
+  if (!parsedPolicies.report.ok) {
+    return { ok: false, error: parsedPolicies.report.errors.join(" ") || "No se pudo interpretar la hoja de políticas comerciales." };
   }
 
   // RF-103: el tope de remuneración para aportes cambia todos los meses y

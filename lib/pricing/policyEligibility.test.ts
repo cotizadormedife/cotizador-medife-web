@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cumpleExclusionesComposicion, isCompatible, isPolicyMemberEligible, resolverTacticosSolapados, tacticosMasConvenientes, tacticosSolapan } from "./policyEligibility";
+import { cumpleExclusionesComposicion, isCompatible, isPolicyMemberEligible, isZonaOk, resolverTacticosSolapados, tacticosMasConvenientes, tacticosSolapan } from "./policyEligibility";
 import type { DiscountPolicy, Miembro } from "./types";
 import { PLANES } from "./types";
 
@@ -172,5 +172,43 @@ describe("RF-127: excluido hijos / excluido AMBA 26-35", () => {
   });
   it("una opción sin esa leyenda no se ve afectada", () => {
     expect(isPolicyMemberEligible(sinTexto, [titular("26-35"), hijo], true)).toBe(true);
+  });
+});
+
+describe("RF-135: excluido monoparentales, mínimo 2 adultos (lista de enero 2027)", () => {
+  const op4 = policy({ id: "o4", slug: "opcion-4-Obl", fuenteComentario: "Aplica solo hasta 60 años. Excluido monoparentales, mínimo 2 adultos. No acumulable con otros descuentos estartegicos." });
+  const op8 = policy({ id: "o8", slug: "opcion-8-x-Vol", fuenteComentario: "No acumulable con otros descuentos estrategicos. Excluido monoparentales, mínimo 2 adultos." });
+  const titular: Miembro = { tipo: "Titular", rango: "36-40" };
+  const pareja: Miembro = { tipo: "Esposo/a", rango: "36-40" };
+  const hijo: Miembro = { tipo: "Hijo/a", rango: "Hijo 1" };
+
+  it("un titular con 2 hijos no accede", () => {
+    for (const p of [op4, op8]) expect(isPolicyMemberEligible(p, [titular, hijo, hijo], true)).toBe(false);
+  });
+  it("un titular solo tampoco (hacen falta 2 adultos)", () => {
+    for (const p of [op4, op8]) expect(cumpleExclusionesComposicion(p, [titular], false)).toBe(false);
+  });
+  it("un familiar a cargo no cuenta como segundo adulto", () => {
+    expect(isPolicyMemberEligible(op4, [titular, { tipo: "Familiar a cargo", rango: "Familiar a cargo" }], false)).toBe(false);
+  });
+  it("una pareja accede, con o sin hijos, también en AMBA de 26-35", () => {
+    for (const p of [op4, op8]) {
+      expect(isPolicyMemberEligible(p, [titular, pareja], false)).toBe(true);
+      expect(isPolicyMemberEligible(p, [titular, pareja, hijo, hijo], false)).toBe(true);
+      expect(isPolicyMemberEligible(p, [{ tipo: "Titular", rango: "26-35" }, { tipo: "Esposo/a", rango: "26-35" }, hijo], true)).toBe(true);
+    }
+  });
+});
+
+describe("filial sin distinguir mayúsculas ni acentos", () => {
+  const dto = policy({ id: "d", slug: "dto-mes-36-50-noa-catamarca-Obl", grupo: "tactico", zonaFilial: "NOA,CATAMARCA" });
+  it("la filial Catamarca toma el descuento cargado como CATAMARCA", () => {
+    expect(isZonaOk(dto, "Catamarca")).toBe(true);
+    expect(isZonaOk(dto, "NOA")).toBe(true);
+    expect(isZonaOk(policy({ id: "c", zonaFilial: "CORDOBA" }), "Córdoba")).toBe(true);
+  });
+  it("otra filial sigue sin tomarlo", () => {
+    expect(isZonaOk(dto, "Rosario")).toBe(false);
+    expect(isZonaOk(dto, "Santa Fe")).toBe(false);
   });
 });

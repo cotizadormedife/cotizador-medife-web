@@ -21,12 +21,12 @@ export function isProcedenciaOk(policy: DiscountPolicy, procedencia: Procedencia
   return !p || p === procedencia || p === "GAF" || (p === "comprobable" && procedencia === "comprobable");
 }
 
+// La filial se compara sin distinguir mayúsculas ni acentos: las políticas traen el texto del Excel ("CATAMARCA") y
+// el formulario, el código de la filial ("Catamarca").
 export function isZonaOk(policy: DiscountPolicy, filial: string): boolean {
   if (!policy.zonaFilial) return true;
-  return policy.zonaFilial
-    .split(",")
-    .map((s) => s.trim())
-    .includes(filial);
+  const buscada = sinAcentos(filial.trim());
+  return policy.zonaFilial.split(",").some((s) => sinAcentos(s.trim()) === buscada);
 }
 
 // Filtro base "es relevante para este contexto" — no mira composición del grupo familiar.
@@ -77,19 +77,25 @@ function sinAcentos(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-export function exclusionesComposicion(policy: Pick<DiscountPolicy, "fuenteComentario">): { hijos: boolean; amba2635: boolean } {
+export function exclusionesComposicion(
+  policy: Pick<DiscountPolicy, "fuenteComentario">
+): { hijos: boolean; amba2635: boolean; monoparental: boolean } {
   const t = sinAcentos(policy.fuenteComentario ?? "");
   return {
     hijos: /\bexcluid[oa]s?\s+(?:a\s+)?(?:los\s+)?hij[oa]s?\b/.test(t),
     amba2635: /\bexcluid[oa]s?\s+(?:a\s+)?amba\s*26\s*[-–a]\s*35\b/.test(t),
+    // RF-135: "Excluido monoparentales, mínimo 2 adultos" (Opción 4 y Opción 8 desde la lista de enero 2027).
+    monoparental: /\bexcluid[oa]s?\s+(?:a\s+)?(?:los\s+)?(?:grupos?\s+|familias?\s+)?monoparental(?:es)?\b|\bminimo\s+(?:de\s+)?(?:2|dos)\s+adultos\b/.test(t),
   };
 }
 
 // false = la política no se puede usar con este grupo: tiene algún hijo ("excluido hijos") o, en AMBA, un Titular /
-// Esposo/a de 26-35 años ("excluido AMBA 26-35"; mismo rango efectivo con el que se cotiza la pareja, RF-91).
+// Esposo/a de 26-35 años ("excluido AMBA 26-35"; mismo rango efectivo con el que se cotiza la pareja, RF-91) o no llega
+// a 2 adultos ("excluido monoparentales, mínimo 2 adultos"; adultos = Titular y Esposo/a).
 export function cumpleExclusionesComposicion(policy: Pick<DiscountPolicy, "fuenteComentario">, miembros: Miembro[], isAMBA: boolean): boolean {
   const ex = exclusionesComposicion(policy);
   if (ex.hijos && miembros.some((m) => m.tipo === "Hijo/a")) return false;
+  if (ex.monoparental && miembros.filter((m) => m.tipo === "Titular" || m.tipo === "Esposo/a").length < 2) return false;
   if (
     ex.amba2635 &&
     isAMBA &&
