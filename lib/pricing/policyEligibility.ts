@@ -89,10 +89,32 @@ export function exclusionesComposicion(
   };
 }
 
+// RF-136: tope de edad de Titular/Esposo/a. El importador solo lo guarda si la leyenda menciona titular/cónyuge/GF;
+// "Aplica solo hasta 60 años" (Opción 4 desde diciembre 2026) se lee del texto, así vale para las listas ya cargadas.
+export function topeEdad(policy: Pick<DiscountPolicy, "fuenteComentario" | "edadMaxTitularConyuge">): number | null {
+  if (policy.edadMaxTitularConyuge != null) return policy.edadMaxTitularConyuge;
+  const m = sinAcentos(policy.fuenteComentario ?? "").match(/\baplica\s+solo\s+(?:gf\s+)?hasta\s+(?:los\s+)?(\d+)\s*anos\b/);
+  return m ? parseInt(m[1], 10) : null;
+}
+
 // false = la política no se puede usar con este grupo: tiene algún hijo ("excluido hijos") o, en AMBA, un Titular /
 // Esposo/a de 26-35 años ("excluido AMBA 26-35"; mismo rango efectivo con el que se cotiza la pareja, RF-91) o no llega
-// a 2 adultos ("excluido monoparentales, mínimo 2 adultos"; adultos = Titular y Esposo/a).
-export function cumpleExclusionesComposicion(policy: Pick<DiscountPolicy, "fuenteComentario">, miembros: Miembro[], isAMBA: boolean): boolean {
+// a 2 adultos ("excluido monoparentales, mínimo 2 adultos"; adultos = Titular y Esposo/a), o un Titular / Esposo/a supera
+// el tope de edad de la política (RF-136).
+export function cumpleExclusionesComposicion(
+  policy: Pick<DiscountPolicy, "fuenteComentario" | "edadMaxTitularConyuge">,
+  miembros: Miembro[],
+  isAMBA: boolean
+): boolean {
+  const tope = topeEdad(policy);
+  if (
+    tope != null &&
+    miembros.some(
+      (m) => (m.tipo === "Titular" || m.tipo === "Esposo/a") && (RANGO_ENDS[rangoEfectivoPareja(m, miembros)] ?? 0) > tope
+    )
+  ) {
+    return false;
+  }
   const ex = exclusionesComposicion(policy);
   if (ex.hijos && miembros.some((m) => m.tipo === "Hijo/a")) return false;
   if (ex.monoparental && miembros.filter((m) => m.tipo === "Titular" || m.tipo === "Esposo/a").length < 2) return false;
@@ -122,16 +144,6 @@ export function isPolicyMemberEligible(policy: DiscountPolicy, miembros: Miembro
       return end >= minAge && start <= maxAge;
     });
     if (!rangeOk) return false;
-  }
-  // RF-61/RF-M8: algunas políticas (ej. Opción 6) traen del Excel un tope de
-  // edad para Titular/Cónyuge (Hijos y Familiar a cargo no la afectan).
-  if (policy.edadMaxTitularConyuge != null) {
-    return miembros.every((m) => {
-      if (m.tipo !== "Titular" && m.tipo !== "Esposo/a") return true;
-      const r = rangoEfectivoPareja(m, miembros);
-      const end = RANGO_ENDS[r] ?? 0;
-      return end <= policy.edadMaxTitularConyuge!;
-    });
   }
   return true;
 }

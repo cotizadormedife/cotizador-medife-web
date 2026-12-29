@@ -212,3 +212,24 @@ describe("filial sin distinguir mayúsculas ni acentos", () => {
     expect(isZonaOk(dto, "Santa Fe")).toBe(false);
   });
 });
+
+describe("RF-136: aplica solo hasta 60 años", () => {
+  const op4 = policy({ id: "o4", slug: "opcion-4-Obl", fuenteComentario: "Aplica solo hasta 60 años. Excluido monoparentales, mínimo 2 adultos. No acumulable con otros descuentos estartegicos." });
+  const pareja = (a: string, b: string): Miembro[] => [{ tipo: "Titular", rango: a }, { tipo: "Esposo/a", rango: b }];
+  const hijoMayor: Miembro = { tipo: "Hijo/a", rango: "40-49" };
+
+  it("hasta 60 años accede; los hijos no cuentan para el tope", () => {
+    expect(cumpleExclusionesComposicion(op4, pareja("51-60", "36-40"), false)).toBe(true);
+    expect(isPolicyMemberEligible(op4, [...pareja("51-60", "51-60"), hijoMayor], true)).toBe(true);
+  });
+  it("con un titular o esposo/a mayor de 60 no accede (ni en el formulario ni en el motor)", () => {
+    for (const m of [pareja("61-65", "61-65"), pareja("66+", "66+"), pareja("36-40", "61-65")]) {
+      expect(cumpleExclusionesComposicion(op4, m, false)).toBe(false);
+      expect(isPolicyMemberEligible(op4, m, true)).toBe(false);
+    }
+  });
+  it("una leyenda sin tope no limita la edad", () => {
+    const op8 = policy({ id: "o8", fuenteComentario: "No acumulable con otros descuentos estrategicos. Excluido monoparentales, mínimo 2 adultos." });
+    expect(cumpleExclusionesComposicion(op8, pareja("66+", "66+"), false)).toBe(true);
+  });
+});
